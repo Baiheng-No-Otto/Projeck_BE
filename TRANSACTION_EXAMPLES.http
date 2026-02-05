@@ -1,0 +1,365 @@
+@baseUrl = http://localhost:3000/api
+
+### ============================================
+### TRANSACTION API - REQUEST EXAMPLES
+### ============================================
+
+### 1. Create Transaction
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+
+{
+  "orderId": 1,
+  "amount": 200000,
+  "gateway": "demo",
+  "method": "credit_card",
+  "type": "payment",
+  "metadata": {
+    "cardLastDigits": "4242",
+    "cardBrand": "Visa"
+  },
+  "notes": "User initiated payment"
+}
+
+### 2. Create Transaction - Bank Transfer
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+
+{
+  "orderId": 2,
+  "gateway": "manual",
+  "method": "bank_transfer",
+  "metadata": {
+    "bankName": "BCA",
+    "accountNumber": "123456789"
+  },
+  "notes": "Bank transfer request"
+}
+
+### 3. Create Transaction - E-Wallet
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+
+{
+  "orderId": 3,
+  "gateway": "midtrans",
+  "method": "e_wallet",
+  "metadata": {
+    "eWalletProvider": "Gopay"
+  },
+  "notes": "E-wallet payment"
+}
+
+### 4. Get User Transaction History
+GET {{baseUrl}}/transactions/user/history
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 5. Get User Transaction History - Paginated
+GET {{baseUrl}}/transactions/user/history?page=1&limit=10
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 6. Get User Transaction History - Filtered by Status
+GET {{baseUrl}}/transactions/user/history?status=succeeded&gateway=demo
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 7. Get All Transactions (Admin Only)
+GET {{baseUrl}}/transactions/admin/all
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+### 8. Get All Transactions - Paginated (Admin)
+GET {{baseUrl}}/transactions/admin/all?page=1&limit=20
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+### 9. Get All Transactions - Filter Failed (Admin)
+GET {{baseUrl}}/transactions/admin/all?status=failed&page=1&limit=20
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+### 10. Get Transaction by ID
+GET {{baseUrl}}/transactions/1
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 11. Get Transaction by Transaction Number
+GET {{baseUrl}}/transactions/number/TRX_20260205_00001
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 12. Get All Transactions for Order
+GET {{baseUrl}}/transactions/order/1
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 13. Get Transaction Statistics
+GET {{baseUrl}}/transactions/user/statistics
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 14. Get Transaction Statistics - Date Range
+GET {{baseUrl}}/transactions/user/statistics?startDate=2024-01-01&endDate=2024-01-31
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 15. Get Transaction Statistics - By Gateway
+GET {{baseUrl}}/transactions/user/statistics?gateway=demo
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### 16. Approve Transaction - Change Status to Succeeded
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "succeeded",
+  "transactionId": "TXN_DEMO_2024001",
+  "notes": "Payment confirmed"
+}
+
+### 17. Reject Transaction - Change Status to Failed
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "failed",
+  "failureReason": "Insufficient funds",
+  "notes": "Payment failed due to insufficient balance"
+}
+
+### 18. Cancel Transaction
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "cancelled",
+  "notes": "User cancelled payment"
+}
+
+### 19. Mark Transaction as Processing
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "processing",
+  "notes": "Processing payment through gateway"
+}
+
+### 20. Update Transaction with Bank Reference
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "succeeded",
+  "referenceNumber": "BANK_REF_123456789",
+  "transactionId": "TXN_BCA_20260205001",
+  "notes": "Verified via bank confirmation"
+}
+
+### 21. Delete Pending Transaction (Admin Only)
+DELETE {{baseUrl}}/transactions/1
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+---
+
+### CURL EXAMPLES
+
+### Create Transaction (cURL)
+# curl -X POST http://localhost:3000/api/transactions \
+#   -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+#   -H "Content-Type: application/json" \
+#   -d '{
+#     "orderId": 1,
+#     "amount": 200000,
+#     "gateway": "demo",
+#     "method": "credit_card",
+#     "notes": "Test transaction"
+#   }'
+
+### Get User Transactions (cURL)
+# curl -X GET "http://localhost:3000/api/transactions/user/history?page=1&limit=10" \
+#   -H "Authorization: Bearer YOUR_JWT_TOKEN"
+
+### Approve Transaction (cURL)
+# curl -X PATCH http://localhost:3000/api/transactions/1/status \
+#   -H "Authorization: Bearer ADMIN_JWT_TOKEN" \
+#   -H "Content-Type: application/json" \
+#   -d '{
+#     "status": "succeeded",
+#     "transactionId": "TXN_DEMO_001",
+#     "notes": "Approved by admin"
+#   }'
+
+---
+
+### JAVASCRIPT FETCH EXAMPLES
+
+###
+# JavaScript: Create Transaction
+# 
+# const createTransaction = async (orderId, amount, gateway, method) => {
+#   const response = await fetch('http://localhost:3000/api/transactions', {
+#     method: 'POST',
+#     headers: {
+#       'Content-Type': 'application/json',
+#       'Authorization': `Bearer ${token}`
+#     },
+#     body: JSON.stringify({
+#       orderId,
+#       amount,
+#       gateway,
+#       method,
+#       type: 'payment'
+#     })
+#   });
+#   return response.json();
+# };
+# 
+# // Usage
+# const result = await createTransaction(1, 200000, 'demo', 'credit_card');
+# console.log('Transaction created:', result.data.transactionNumber);
+
+###
+# JavaScript: Get User Transactions
+#
+# const getUserTransactions = async (page = 1, limit = 10) => {
+#   const response = await fetch(
+#     `http://localhost:3000/api/transactions/user/history?page=${page}&limit=${limit}`,
+#     {
+#       headers: {
+#         'Authorization': `Bearer ${token}`
+#       }
+#     }
+#   );
+#   return response.json();
+# };
+#
+# // Usage
+# const result = await getUserTransactions();
+# console.log('Total transactions:', result.data.pagination.total);
+
+###
+# JavaScript: Update Transaction Status
+#
+# const updateTransactionStatus = async (transactionId, status, notes) => {
+#   const response = await fetch(
+#     `http://localhost:3000/api/transactions/${transactionId}/status`,
+#     {
+#       method: 'PATCH',
+#       headers: {
+#         'Content-Type': 'application/json',
+#        'Authorization': `Bearer ${adminToken}`
+#       },
+#       body: JSON.stringify({
+#         status,
+#         notes,
+#         transactionId: 'TXN_DEMO_' + Date.now()
+#       })
+#     }
+#   );
+#   return response.json();
+# };
+#
+# // Usage
+# const result = await updateTransactionStatus(1, 'succeeded', 'Payment approved');
+# console.log('Order updated to:', result.data.order.status);
+
+###
+# JavaScript: Get Transaction Statistics
+#
+# const getStatistics = async (startDate, endDate) => {
+#   const params = new URLSearchParams();
+#   if (startDate) params.append('startDate', startDate);
+#   if (endDate) params.append('endDate', endDate);
+#   
+#   const response = await fetch(
+#     `http://localhost:3000/api/transactions/user/statistics?${params}`,
+#     {
+#       headers: {
+#         'Authorization': `Bearer ${token}`
+#       }
+#     }
+#   );
+#   return response.json();
+# };
+#
+# // Usage
+# const stats = await getStatistics('2024-01-01', '2024-01-31');
+# console.log('Success rate:', stats.data.successRate);
+# console.log('Total amount:', stats.data.totalAmount);
+
+---
+
+### TEST WORKFLOW
+
+### Step 1: Login to get token
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Step 2: Create order (save orderId)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+
+{
+  "items": [
+    {
+      "productId": 1,
+      "quantity": 2,
+      "price": 100000
+    }
+  ]
+}
+
+### Step 3: Create transaction for order
+POST {{baseUrl}}/transactions
+Content-Type: application/json
+Authorization: Bearer YOUR_JWT_TOKEN
+
+{
+  "orderId": 1,
+  "gateway": "demo",
+  "method": "credit_card",
+  "notes": "Test payment"
+}
+
+### Step 4: Approve transaction as admin
+PATCH {{baseUrl}}/transactions/1/status
+Content-Type: application/json
+Authorization: Bearer ADMIN_JWT_TOKEN
+
+{
+  "status": "succeeded",
+  "transactionId": "TXN_DEMO_001",
+  "notes": "Approved"
+}
+
+### Step 5: Verify order is confirmed
+GET {{baseUrl}}/orders/1
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Step 6: Get transaction history
+GET {{baseUrl}}/transactions/user/history
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Step 7: Get statistics
+GET {{baseUrl}}/transactions/user/statistics
+Authorization: Bearer YOUR_JWT_TOKEN
+
+---
+
+### NOTES
+
+- Replace `YOUR_JWT_TOKEN` with actual token from login
+- Replace `ADMIN_JWT_TOKEN` with admin user token
+- Replace order/transaction IDs with actual values
+- All amounts are in IDR (Indonesian Rupiah)
+- Transaction numbers are auto-generated (format: TRX_YYYYMMDD_XXXXX)
+- Order status auto-updates when transaction succeeds
+- Statistics can be filtered by date range, gateway, and status
+
+Last Updated: February 5, 2026

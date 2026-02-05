@@ -15,8 +15,9 @@ async function setupAdmin() {
     await sequelize.authenticate();
     console.log('Database connected');
 
-    // Sync all models
-    await sequelize.sync();
+    // Sync all models (use alter locally to apply schema changes)
+    const syncOptions = process.env.NODE_ENV === 'production' ? {} : { alter: true };
+    await sequelize.sync(syncOptions);
     console.log('Models synchronized');
 
     // Create default admin user if not exists
@@ -31,7 +32,7 @@ async function setupAdmin() {
     const admin = await User.create({
       name: 'Administrator',
       email: adminEmail,
-      phone: '081234567890',
+      phone: '081234567894', // Changed to avoid conflict
       password: 'admin123456', // Change this!
       isAdmin: true,
     });

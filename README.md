@@ -107,7 +107,398 @@ Server akan berjalan di: `http://localhost:3000`
 - **[PROJECT_SUMMARY.md](./PROJECT_SUMMARY.md)** - Project overview & statistics
 - **[IMPLEMENTATION_CHECKLIST.md](./IMPLEMENTATION_CHECKLIST.md)** - Feature checklist
 
-## 🔌 API Endpoints (32 Total)
+## � Payment Gateway Integration
+
+### Fitur Pembayaran
+- ✅ Multiple gateway support (Demo, Midtrans, Stripe, PayPal)
+- ✅ Auto order status update (pending → confirmed)
+- ✅ Real-time payment status tracking
+- ✅ Webhook handling untuk callback
+- ✅ Transaction history & reporting
+- ✅ Support 5+ payment methods (credit card, debit card, bank transfer, e-wallet, cash)
+
+### Payment Gateways
+| Gateway | Status | Best For | Cost |
+|---------|--------|----------|------|
+| Demo | ✅ Ready | Development & Testing | Free |
+| Midtrans | 🔧 Configurable | Indonesia Production | Per transaction |
+| Stripe | 🔧 Configurable | International | Per transaction |
+| PayPal | 🔧 Configurable | Global | Per transaction |
+| Manual | ✅ Ready | Cash/Bank Manual | Free |
+
+### Quick Payment Flow
+```javascript
+// 1. Create order
+POST /api/orders
+{
+  "items": [{ "productId": 1, "quantity": 2, "price": 100000 }]
+}
+// Response: { "orderId": 123, "total": 200000 }
+
+// 2. Create payment
+POST /api/payments
+{
+  "orderId": 123,
+  "amount": 200000,
+  "gateway": "demo",
+  "method": "credit_card"
+}
+// Response: { "paymentId": "PAY_123", "paymentUrl": "..." }
+
+// 3. Approve payment (demo gateway)
+GET /api/payments/PAY_123/approve
+// Updates order status to "confirmed" automatically ✓
+
+// 4. Check order status
+GET /api/orders/123
+// Status is now "confirmed" from "pending"
+```
+
+### Payment Methods
+- **credit_card** - Visa, Mastercard, American Express
+- **debit_card** - Bank debit cards
+- **bank_transfer** - Direct bank transfer (ATM, online banking)
+- **e_wallet** - GCash, OVO, Dana, Gopay, QRIS
+- **cash** - Cash on delivery (COD)
+
+### API Endpoints (9 Payment Methods)
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| POST | `/api/payments` | Create new payment |
+| GET | `/api/payments` | Get all payments (paginated) |
+| GET | `/api/payments/:id` | Get payment details |
+| GET | `/api/payments/:id/status` | Check real-time payment status |
+| GET | `/api/payments/:id/approve` | Approve payment (demo gateway) |
+| GET | `/api/payments/order/:orderId` | Get all payments for order |
+| POST | `/api/payments/:id/cancel` | Cancel pending payment |
+| POST | `/api/payments/webhook` | Handle gateway callbacks |
+| GET | `/api/payments/user/history` | Get user's payment history |
+
+### Payment Status Flow
+```
+pending → processing → succeeded → completed
+         → failed (automatic retry possible)
+         → cancelled
+```
+
+### Implementation Examples
+
+#### Create Payment (cURL)
+```bash
+curl -X POST http://localhost:3000/api/payments \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "orderId": 123,
+    "amount": 200000,
+    "gateway": "demo",
+    "method": "credit_card",
+    "metadata": { "notes": "Pesanan khusus" }
+  }'
+```
+
+#### Approve Payment Demo (cURL)
+```bash
+curl -X GET http://localhost:3000/api/payments/PAY_ABC123/approve \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+#### Check Payment Status
+```bash
+curl -X GET http://localhost:3000/api/payments/PAY_ABC123/status \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Response Format
+
+#### Create Payment Response
+```json
+{
+  "success": true,
+  "data": {
+    "id": "PAY_ABC123",
+    "orderId": 123,
+    "amount": 200000,
+    "gateway": "demo",
+    "method": "credit_card",
+    "status": "pending",
+    "paymentUrl": "http://demo-gateway.local/pay/PAY_ABC123",
+    "transactionId": null,
+    "paidAt": null,
+    "metadata": { "notes": "..." },
+    "createdAt": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+#### Payment Details Response
+```json
+{
+  "success": true,
+  "data": {
+    "id": "PAY_ABC123",
+    "orderId": 123,
+    "userId": 5,
+    "amount": 200000,
+    "gateway": "demo",
+    "method": "credit_card",
+    "status": "succeeded",
+    "transactionId": "TXN_DEMO_2024001",
+    "paidAt": "2024-01-15T10:35:00Z",
+    "metadata": { "notes": "..." },
+    "order": {
+      "id": 123,
+      "status": "confirmed",
+      "total": 200000
+    },
+    "createdAt": "2024-01-15T10:30:00Z",
+    "updatedAt": "2024-01-15T10:35:00Z"
+  }
+}
+```
+
+### Order Auto-Update
+When payment status changes to **"succeeded"**, the order status is automatically updated:
+```javascript
+Order Status Update:
+pending → confirmed (automatic when payment succeeds)
+confirmed → processing (admin manual action)
+processing → shipped (admin manual action)
+shipped → delivered (admin manual action)
+delivered → completed (admin manual action)
+```
+
+### Testing Payment Flow
+
+#### Test Script
+```bash
+#!/bin/bash
+
+# 1. Create order
+ORDER=$(curl -s -X POST http://localhost:3000/api/orders \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"productId":1,"quantity":2,"price":50000}]}' | jq '.data.id')
+
+echo "Order created: $ORDER"
+
+# 2. Create payment
+PAYMENT=$(curl -s -X POST http://localhost:3000/api/payments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"orderId\":$ORDER,\"amount\":100000,\"gateway\":\"demo\",\"method\":\"credit_card\"}" | jq -r '.data.id')
+
+echo "Payment created: $PAYMENT"
+
+# 3. Approve payment
+curl -s -X GET "http://localhost:3000/api/payments/$PAYMENT/approve" \
+  -H "Authorization: Bearer $TOKEN" | jq '.data.status'
+
+# 4. Check order status (should be "confirmed")
+curl -s -X GET "http://localhost:3000/api/orders/$ORDER" \
+  -H "Authorization: Bearer $TOKEN" | jq '.data.status'
+```
+
+### Webhook Configuration
+
+For production gateways (Midtrans, Stripe, PayPal), configure webhook URLs:
+
+**Midtrans**: `https://yourdomain.com/api/payments/webhook?gateway=midtrans`
+**Stripe**: `https://yourdomain.com/api/payments/webhook?gateway=stripe`
+**PayPal**: `https://yourdomain.com/api/payments/webhook?gateway=paypal`
+
+The webhook handler will verify signatures and update payment status automatically.
+
+### Documentation Files
+- **[PAYMENT_GATEWAY.md](./PAYMENT_GATEWAY.md)** - Complete payment API reference with examples
+- **[PAYMENT_EXAMPLES.http](./PAYMENT_EXAMPLES.http)** - REST client test scenarios
+- **[PAYMENT_QUICKREF.md](./PAYMENT_QUICKREF.md)** - Quick reference guide
+
+---
+## 📦 Transaction API
+
+### Transaction Management Features
+- ✅ Auto-generated transaction numbers (TRX_YYYYMMDD_XXXXX)
+- ✅ Full transaction history with pagination
+- ✅ Real-time status tracking
+- ✅ Auto-update order status on success
+- ✅ Complete audit trail (IP, user agent, timestamps)
+- ✅ Admin dashboard for system-wide monitoring
+- ✅ Statistics and analytics
+
+### Transaction Status Lifecycle
+```
+pending → processing → succeeded (Order auto-confirms) ✓
+                    → failed (Order auto-cancels)
+                    → cancelled (Order auto-cancels)
+```
+
+### Transaction Types
+- **payment** - Regular payment transactions
+- **refund** - Refund transactions
+- **adjustment** - Manual adjustments
+- **chargeback** - Chargeback disputes
+
+### Quick Transaction Flow
+```javascript
+// 1. Create order
+POST /api/orders
+→ { orderId: 123, total: 200000 }
+
+// 2. Create transaction
+POST /api/transactions
+{
+  "orderId": 123,
+  "gateway": "demo",
+  "method": "credit_card"
+}
+→ { id: 1, transactionNumber: "TRX_20260205_00001", status: "pending" }
+
+// 3. Update status to succeeded
+PATCH /api/transactions/1/status
+{ status: "succeeded", transactionId: "TXN_001" }
+→ Order.status automatically updates to "confirmed" ✓
+
+// 4. View transaction history
+GET /api/transactions/user/history
+→ Paginated list of all user transactions
+```
+
+### Transaction API Endpoints
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| `POST` | `/api/transactions` | Create transaction |
+| `GET` | `/api/transactions/user/history` | Get user transactions |
+| `GET` | `/api/transactions/admin/all` | Get all transactions (admin) |
+| `GET` | `/api/transactions/:id` | Get transaction details |
+| `GET` | `/api/transactions/order/:orderId` | Get order's transactions |
+| `GET` | `/api/transactions/user/statistics` | Get stats & metrics |
+| `PATCH` | `/api/transactions/:id/status` | Update status (admin) |
+| `DELETE` | `/api/transactions/:id` | Delete pending (admin) |
+
+### Create Transaction (cURL)
+```bash
+curl -X POST http://localhost:3000/api/transactions \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "orderId": 123,
+    "gateway": "demo",
+    "method": "credit_card",
+    "notes": "Payment initiated"
+  }'
+```
+
+### Get Transaction History
+```bash
+curl -X GET "http://localhost:3000/api/transactions/user/history?page=1&limit=10" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Approve Transaction (Admin)
+```bash
+curl -X PATCH http://localhost:3000/api/transactions/1/status \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "succeeded",
+    "transactionId": "TXN_DEMO_001"
+  }'
+```
+
+### Get Statistics
+```bash
+curl -X GET "http://localhost:3000/api/transactions/user/statistics?startDate=2024-01-01&endDate=2024-01-31" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+### Response Format
+
+#### Create Transaction Response
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "transactionNumber": "TRX_20260205_00001",
+    "orderId": 123,
+    "userId": 5,
+    "storeId": 2,
+    "amount": "200000.00",
+    "gateway": "demo",
+    "method": "credit_card",
+    "status": "pending",
+    "type": "payment",
+    "transactionId": null,
+    "ipAddress": "127.0.0.1",
+    "createdAt": "2024-01-15T10:30:00Z"
+  },
+  "message": "Transaction created successfully"
+}
+```
+
+#### Transaction Statistics Response
+```json
+{
+  "success": true,
+  "data": {
+    "totalTransactions": 45,
+    "totalAmount": 9500000,
+    "succeededAmount": 9200000,
+    "failedAmount": 300000,
+    "successRate": "91.11%",
+    "byStatus": {
+      "pending": 2,
+      "processing": 1,
+      "succeeded": 41,
+      "failed": 1,
+      "cancelled": 0
+    },
+    "byGateway": {
+      "demo": 20,
+      "midtrans": 15,
+      "stripe": 8,
+      "paypal": 2,
+      "manual": 0
+    }
+  },
+  "message": "Transaction statistics retrieved"
+}
+```
+
+### Key Features
+
+**Auto-Generated Numbers:**
+- Format: `TRX_YYYYMMDD_XXXXX`
+- Example: `TRX_20260205_00001`
+- Daily sequence counter
+
+**Order Status Auto-Update:**
+- Transaction succeeded → Order status = "confirmed"
+- Transaction failed → Order status = "cancelled"
+- Transaction cancelled → Order status = "cancelled"
+
+**Filtering & Pagination:**
+- Filter by status, gateway, date range
+- Pagination support (page, limit)
+- Search by transaction number or order ID
+
+**Admin Features:**
+- View all system transactions
+- Update transaction status
+- Access complete audit trail
+- Export transaction reports
+- Monitor success rates
+
+### Documentation Files
+- **[TRANSACTION_API.md](./TRANSACTION_API.md)** - Complete API reference with all endpoints
+- **[TRANSACTION_EXAMPLES.http](./TRANSACTION_EXAMPLES.http)** - REST client test examples
+- **[TRANSACTION_QUICKREF.md](./TRANSACTION_QUICKREF.md)** - Quick reference guide
+
+---
+## �🔌 API Endpoints (32 Total)
 
 ### Authentication (2)
 - `POST /api/auth/login` - Login user

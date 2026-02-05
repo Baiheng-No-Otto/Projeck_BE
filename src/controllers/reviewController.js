@@ -91,6 +91,149 @@ exports.getProductReviews = async (req, res) => {
   }
 };
 
+// Get all reviews with pagination and filters
+exports.getAllReviews = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, userId, productId, rating } = req.query;
+    const offset = (page - 1) * limit;
+
+    const where = {};
+    if (userId) {
+      where.userId = parseInt(userId);
+    }
+    if (productId) {
+      where.productId = parseInt(productId);
+    }
+    if (rating) {
+      const ratingNum = parseInt(rating);
+      if (ratingNum >= 1 && ratingNum <= 5) {
+        where.rating = ratingNum;
+      }
+    }
+
+    const { count, rows } = await Review.findAndCountAll({
+      where,
+      include: [
+        { model: User, as: 'user', attributes: ['id', 'name', 'email'] },
+        { model: Product, as: 'product', attributes: ['id', 'name'] }
+      ],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['createdAt', 'DESC']],
+    });
+
+    res.json({
+      success: true,
+      data: rows,
+      pagination: {
+        total: count,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(count / limit),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get reviews by user ID with pagination
+exports.getReviewsByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows } = await Review.findAndCountAll({
+      where: { userId: parseInt(userId) },
+      include: [
+        { model: User, as: 'user', attributes: ['id', 'name', 'email'] },
+        { model: Product, as: 'product', attributes: ['id', 'name'] }
+      ],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['createdAt', 'DESC']],
+    });
+
+    res.json({
+      success: true,
+      data: rows,
+      pagination: {
+        total: count,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(count / limit),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get reviews by rating with pagination
+exports.getReviewsByRating = async (req, res) => {
+  try {
+    const { rating } = req.params;
+    const ratingNum = parseInt(rating);
+
+    if (ratingNum < 1 || ratingNum > 5) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+
+    const { count, rows } = await Review.findAndCountAll({
+      where: { rating: ratingNum },
+      include: [
+        { model: User, as: 'user', attributes: ['id', 'name', 'email'] },
+        { model: Product, as: 'product', attributes: ['id', 'name'] }
+      ],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['createdAt', 'DESC']],
+    });
+
+    res.json({
+      success: true,
+      data: rows,
+      pagination: {
+        total: count,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        pages: Math.ceil(count / limit),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get single review by ID
+exports.getReview = async (req, res) => {
+  try {
+    const { reviewId } = req.params;
+
+    const review = await Review.findByPk(reviewId, {
+      include: [
+        { model: User, as: 'user', attributes: ['id', 'name', 'email'] },
+        { model: Product, as: 'product', attributes: ['id', 'name'] }
+      ],
+    });
+
+    if (!review) {
+      return res.status(404).json({ error: 'Review not found' });
+    }
+
+    res.json({
+      success: true,
+      data: review,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // Get user's reviews
 exports.getMyReviews = async (req, res) => {
   try {
